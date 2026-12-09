@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+
+# A development snapshot of a branch: Forge CI's snapshot orchestrator builds
+# the service image from the Containerfile, which runs go build, and publishes
+# it to this repository's container package, without a release, a tag or a
+# change to the branch. A hosted trial fixture: the trial stages the
+# declaration it snapshots (artifacts-config below) and dispatches it, named
+# the branch to snapshot.
+name: Development Snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      source-branch:
+        description: "Branch to snapshot; empty snapshots the branch the workflow runs on"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: snapshot-${{ inputs.source-branch || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    uses: hanklankorg/fci-forge-ci/.github/workflows/release-snapshot-orchestrator.yml@825cffa9460eb9124d9d73630c79d7ba3d9a4eed
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    with:
+      branch: ${{ inputs.source-branch || github.ref_name }}
+      # The service snapshot's declaration the trial stages: the demo's
+      # release declaration overlaid unsigned and native linux/amd64, since
+      # snapshot images are unsigned and this artifacts.yml signs its
+      # containers (docs/workflows.md, snapshot container contract).
+      artifacts-config: .forge-ci/service-development.yml
+      # The trial renders every runtime image named here by the digest the
+      # engine under test published for it, as every workflow admits only
+      # digest-pinned images; the tags only say which image.
+      runtime-image: ghcr.io/hanklankorg/fci-forge-ci/forge-ci-runtime-base@sha256:51869d982f7ee062318f4934ee66b654df34d84c35fc4a80fbe907fd38612e1e
+      canonical-builder-image: ghcr.io/hanklankorg/fci-forge-ci/forge-ci-runtime-go-1.27@sha256:fc64093c7378c9ec3bb74455b669c81e8e0bae86597d9c3895d24e544dae63e6
+      runtime-image-full: ghcr.io/hanklankorg/fci-forge-ci/forge-ci-runtime@sha256:982383466b49baf6fc02649f5367f7e14214b8c0b490450adbc1ca4eb3f3d0f8
+      runtime-image-go: ghcr.io/hanklankorg/fci-forge-ci/forge-ci-runtime-go-1.27@sha256:fc64093c7378c9ec3bb74455b669c81e8e0bae86597d9c3895d24e544dae63e6
